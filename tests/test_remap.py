@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from tickflow import parse, Runner, Registry
+from tickflow import parse, Runner, Registry, SqliteBackend
 from tickflow.ir import Graph, Node, Edge, InputPolicy
 from tickflow.views import Missing
 
@@ -263,12 +263,10 @@ def test_remap_add_edge_source_refires():
     assert b_fired
 
 
-def test_rollback_remap_resume():
+def test_rollback_remap_resume(tmp_path):
     """Full workflow: run→checkpoint→rollback→remap→resume with new edge."""
-    from tickflow.persistence import NullBackend
-
     r = _loop_reg()
-    be = NullBackend()
+    be = SqliteBackend(tmp_path / "remap.db")
     rn = Runner(_loop_graph(r), r, backend=be, session_id="s1")
     rn.run_until_idle(max_ticks=20, pause_at={2})
     rn.checkpoint("safe")
