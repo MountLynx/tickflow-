@@ -586,7 +586,7 @@ tickflow/
   views.py        DictView, Resolved, Missing
   persistence.py  Backend protocol, JsonBackend, SqliteBackend, NullBackend
   cli.py          python -m tickflow ...
-tests/            25 files, 291 tests
+tests/            25 files, 293 tests
 examples/         8 examples (6 graph + 2 Python scripts)
 ```
 

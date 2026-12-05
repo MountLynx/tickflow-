@@ -541,7 +541,7 @@ tickflow/
   views.py        DictView, Resolved, Missing
   persistence.py  Backend 协议, JsonBackend, SqliteBackend, NullBackend
   cli.py          python -m tickflow ...
-tests/            25 个文件，291 个测试
+tests/            25 个文件，293 个测试
 examples/         8 个示例（6 图 + 2 Python 脚本）
 ```
 
