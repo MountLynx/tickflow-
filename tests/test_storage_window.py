@@ -156,10 +156,10 @@ def test_big_output_not_retained_in_memory(tmp_path):
     assert len(fs) == 20                      # 全量在库（D3）
 
 
-def test_pending_queue_batches_per_tick_and_flushes():
+def test_pending_queue_batches_per_tick_and_flushes(tmp_path):
     from tickflow.state import RunState, NodeState
 
-    be = NullBackend()
+    be = SqliteBackend(tmp_path / "batching.db")
     rs = RunState(backend=be, session_id="s1", persistent=True)
     rs.record(NodeState(tick=1, node="A", output="a1"))
     rs.record(NodeState(tick=1, node="B", output="b1"))

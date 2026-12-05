@@ -526,6 +526,11 @@ class _BaseRunner:
         """Save the current state as a named checkpoint in the backend."""
         if self._backend is None or self._session_id is None:
             raise RuntimeError("checkpoint requires a backend and session_id")
+        if isinstance(self._backend, NullBackend):
+            raise RuntimeError(
+                "checkpoint requires a persistent backend "
+                "(NullBackend keeps no state)"
+            )
         self._backend.save_checkpoint(self._session_id, label, self.snapshot())
 
     def list_checkpoints(self) -> list[tuple[str, int]]:
@@ -537,6 +542,11 @@ class _BaseRunner:
         """Restore to a named checkpoint."""
         if self._backend is None or self._session_id is None:
             raise RuntimeError("rollback_to requires a backend and session_id")
+        if isinstance(self._backend, NullBackend):
+            raise RuntimeError(
+                "rollback_to requires a persistent backend "
+                "(NullBackend keeps no state)"
+            )
         snap = self._backend.load_checkpoint(self._session_id, label)
         if snap is None:
             raise KeyError(f"checkpoint {label!r} not found")

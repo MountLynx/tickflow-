@@ -96,8 +96,8 @@ def test_async_runner_keep_records_false():
     rn = AsyncRunner(_loop_graph(r), r, backend=be, session_id="s1", keep_records=False)
     asyncio.run(rn.run_until_idle(max_ticks=50))
     assert rn.audit_log() == []
-    # Backend still has firings.
-    assert len(be.list_firings("s1")) > 0
+    # NullBackend is stateless: no backend firing history either.
+    assert be.list_firings("s1") == []
 
 
 def test_async_runner_to_json_roundtrip():

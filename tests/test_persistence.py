@@ -37,24 +37,37 @@ def _loop_graph(r):
     )
 
 
-def test_null_backend_records_firings_but_no_snapshots():
-    """Fast mode (D7): firings are recorded, per-tick snapshots are skipped.
+def test_null_backend_keeps_no_state():
+    """Fast mode: NullBackend discards firings/snapshots/checkpoints.
 
-    A per-tick snapshot embeds the full in-memory audit (O(n^2) serialization
-    over a long run) and has no consumer in a zero-persistence run; named
-    checkpoints still work via explicit save_checkpoint.
+    Audit still works through RunState._records when keep_records=True;
+    NullBackend itself is stateless.
     """
     r = _reg()
     g = _loop_graph(r)
     be = NullBackend()
     rn = Runner(g, r, backend=be, session_id="s1")
     rn.run_until_idle(max_ticks=20)
-    # No per-tick snapshots in fast mode.
-    snaps = be.list_snapshots("s1")
-    assert snaps == []
-    # Firings still recorded.
-    fs = be.list_firings("s1")
-    assert len(fs) == len(rn.audit_log())
+    assert be.list_firings("s1") == []
+    assert be.list_snapshots("s1") == []
+    assert be.list_checkpoints("s1") == []
+    assert be.latest_tick("s1") is None
+    # keep_records=True: audit comes from the in-memory _records, not backend.
+    assert rn.audit_log()
+    # No hidden storage dictionaries (regression guard).
+    assert not hasattr(be, "_firings")
+    assert not hasattr(be, "_snapshots")
+    assert not hasattr(be, "_checkpoints")
+
+
+def test_null_backend_checkpoint_raises():
+    r = _reg()
+    rn = Runner(_loop_graph(r), r, backend=NullBackend(), session_id="s1")
+    rn.run_until_idle(max_ticks=5)
+    with pytest.raises(RuntimeError, match="persistent backend"):
+        rn.checkpoint("cp")
+    with pytest.raises(RuntimeError, match="persistent backend"):
+        rn.rollback_to("cp")
 
 
 def test_null_backend_latest_tick_none():

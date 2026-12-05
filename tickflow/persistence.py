@@ -21,8 +21,10 @@ Two reference implementations ship:
   and concurrent sessions. Optional; use by passing
   ``backend=SqliteBackend("path/to.db")`` to the Runner.
 
-A :class:`NullBackend` (in-memory) is provided for tests that want to exercise
-the persistence wiring without touching disk.
+A :class:`NullBackend` is provided for zero-I/O fast mode: it implements the
+protocol but discards every write (no firings, snapshots, or checkpoints).
+Use :class:`JsonBackend` or :class:`SqliteBackend` when history, audit
+persistence, or checkpoints are required.
 
 Design notes
 ------------
@@ -115,54 +117,51 @@ class Backend(Protocol):
 
 
 class NullBackend:
-    """In-memory backend for tests. Implements the full Backend protocol."""
+    """Stateless backend for zero-I/O fast mode.
 
-    def __init__(self) -> None:
-        self._snapshots: dict[str, dict[int, dict]] = {}
-        self._firings: dict[str, list[dict]] = {}
-        self._checkpoints: dict[str, dict[str, dict]] = {}
+    Implements the full :class:`Backend` protocol, but every write is
+    discarded and every read returns empty/``None``. Fast-mode runners skip
+    per-tick snapshots anyway; this backend also drops firings and named
+    checkpoints, so memory stays bounded by the RunState window. Use
+    :class:`JsonBackend` or :class:`SqliteBackend` when history, audit
+    persistence, or checkpoints are required.
+    """
 
     def save_snapshot(self, session_id: str, tick: int, snap: dict) -> None:
-        self._snapshots.setdefault(session_id, {})[tick] = snap
+        """Discard: fast mode keeps no snapshots."""
 
     def load_snapshot(self, session_id: str, tick: int) -> dict | None:
-        return self._snapshots.get(session_id, {}).get(tick)
+        return None
 
     def latest_tick(self, session_id: str) -> int | None:
-        ticks = self._snapshots.get(session_id, {})
-        return max(ticks) if ticks else None
+        return None
 
     def list_snapshots(self, session_id: str) -> list[int]:
-        return sorted(self._snapshots.get(session_id, {}))
+        return []
 
     def save_firing(self, session_id: str, firing: Any) -> None:
-        d = firing.to_json() if hasattr(firing, "to_json") else dict(firing)
-        self._firings.setdefault(session_id, []).append(d)
+        """Discard: fast mode keeps no firing history."""
 
     def save_firings(self, session_id: str, firings: list) -> None:
-        bucket = self._firings.setdefault(session_id, [])
-        for f in firings:
-            d = f.to_json() if hasattr(f, "to_json") else dict(f)
-            bucket.append(d)
+        """Discard: fast mode keeps no firing history."""
 
     def list_firings(self, session_id: str, since_tick: int = 0) -> list[dict]:
-        return [f for f in self._firings.get(session_id, []) if f.get("tick", 0) >= since_tick]
+        return []
 
     def firing_at(self, session_id: str, node: str, k: int) -> Any | None:
-        return None  # NullBackend keeps no cold history (fast mode, D7)
+        return None  # fast mode: no cold history
 
     def firings_of(self, session_id: str, node: str) -> list[tuple[int, Any]]:
-        return []  # NullBackend keeps no cold history (fast mode, D7)
+        return []  # fast mode: no cold history
 
     def save_checkpoint(self, session_id: str, label: str, snap: dict) -> None:
-        self._checkpoints.setdefault(session_id, {})[label] = snap
+        """Discard: fast mode keeps no checkpoints."""
 
     def list_checkpoints(self, session_id: str) -> list[tuple[str, int]]:
-        items = self._checkpoints.get(session_id, {})
-        return sorted([(label, s["tick"]) for label, s in items.items()])
+        return []
 
     def load_checkpoint(self, session_id: str, label: str) -> dict | None:
-        return self._checkpoints.get(session_id, {}).get(label)
+        return None
 
 
 class JsonBackend:
