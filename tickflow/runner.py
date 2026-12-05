@@ -523,13 +523,19 @@ class _BaseRunner:
     # ------------------------------------------------------------------
 
     def checkpoint(self, label: str) -> None:
-        """Save the current state as a named checkpoint in the backend."""
+        """Save the current state as a named checkpoint in the backend.
+
+        Raises:
+            RuntimeError: If no backend/session_id is attached, or the
+                backend is NullBackend (which keeps no state). Use
+                JsonBackend or SqliteBackend for checkpoints.
+        """
         if self._backend is None or self._session_id is None:
             raise RuntimeError("checkpoint requires a backend and session_id")
         if isinstance(self._backend, NullBackend):
             raise RuntimeError(
                 "checkpoint requires a persistent backend "
-                "(NullBackend keeps no state)"
+                "(NullBackend keeps no state); use JsonBackend or SqliteBackend"
             )
         self._backend.save_checkpoint(self._session_id, label, self.snapshot())
 
@@ -539,13 +545,20 @@ class _BaseRunner:
         return self._backend.list_checkpoints(self._session_id)
 
     def rollback_to(self, label: str) -> None:
-        """Restore to a named checkpoint."""
+        """Restore to a named checkpoint.
+
+        Raises:
+            RuntimeError: If no backend/session_id is attached, or the
+                backend is NullBackend (which keeps no state). Use
+                JsonBackend or SqliteBackend for checkpoints.
+            KeyError: If *label* was not saved as a checkpoint.
+        """
         if self._backend is None or self._session_id is None:
             raise RuntimeError("rollback_to requires a backend and session_id")
         if isinstance(self._backend, NullBackend):
             raise RuntimeError(
                 "rollback_to requires a persistent backend "
-                "(NullBackend keeps no state)"
+                "(NullBackend keeps no state); use JsonBackend or SqliteBackend"
             )
         snap = self._backend.load_checkpoint(self._session_id, label)
         if snap is None:

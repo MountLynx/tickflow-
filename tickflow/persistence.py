@@ -122,7 +122,9 @@ class NullBackend:
     Implements the full :class:`Backend` protocol, but every write is
     discarded and every read returns empty/``None``. Fast-mode runners skip
     per-tick snapshots anyway; this backend also drops firings and named
-    checkpoints, so memory stays bounded by the RunState window. Use
+    checkpoints, so with ``keep_records=False`` memory stays bounded by the
+    RunState window. With the default ``keep_records=True`` the in-memory
+    audit (``RunState._records``) still grows with firing count. Use
     :class:`JsonBackend` or :class:`SqliteBackend` when history, audit
     persistence, or checkpoints are required.
     """

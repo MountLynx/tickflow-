@@ -28,6 +28,7 @@ import logging
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from .persistence import NullBackend
 from .views import Missing
 
 log = logging.getLogger(__name__)
@@ -140,6 +141,11 @@ class RunState:
         session_id: str | None = None,
         persistent: bool = False,
     ) -> None:
+        if persistent and isinstance(backend, NullBackend):
+            raise ValueError(
+                "persistent=True requires a stateful backend; "
+                "NullBackend keeps no history"
+            )
         # Layer 1: windowed output index for resolve() — always maintained.
         self._edges: dict[str, list[tuple[int, Any]]] = {}
         # Per-node firing counters (window → A[k] ordinal mapping).

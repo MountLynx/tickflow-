@@ -58,6 +58,20 @@ def test_null_backend_keeps_no_state():
     assert not hasattr(be, "_firings")
     assert not hasattr(be, "_snapshots")
     assert not hasattr(be, "_checkpoints")
+    # Writes are discarded; reads return empty.
+    be.save_snapshot("s1", 1, {"tick": 1})
+    be.save_firing("s1", {"tick": 1, "node": "A"})
+    be.save_firings("s1", [{"tick": 2, "node": "B"}])
+    be.save_checkpoint("s1", "cp", {"tick": 1})
+    assert be.load_snapshot("s1", 1) is None
+    assert be.load_checkpoint("s1", "cp") is None
+
+
+def test_run_state_persistent_requires_stateful_backend():
+    from tickflow.state import RunState
+
+    with pytest.raises(ValueError, match="stateful backend"):
+        RunState(backend=NullBackend(), session_id="s1", persistent=True)
 
 
 def test_null_backend_checkpoint_raises():
