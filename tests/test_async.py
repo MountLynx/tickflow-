@@ -154,10 +154,17 @@ def test_async_checkpoint_rollback(tmp_path):
     rn.checkpoint("cp3")
     _run(rn.run_until_idle(max_ticks=20))
     final = [(f.tick, f.node, f.output) for f in rn.audit_log()]
+    # Persistent audit() dedupes replayed (tick, node) rows keep-first, so
+    # compare the raw appended tail instead.
     rn.rollback_to("cp3")
     assert rn.tick_count == 3
+    before = len(be.list_firings("s1"))
     _run(rn.run_until_idle(max_ticks=20))
-    assert [(f.tick, f.node, f.output) for f in rn.audit_log()] == final
+    tail = [
+        (d["tick"], d["node"], d["output"])
+        for d in be.list_firings("s1")[before:]
+    ]
+    assert tail == [row for row in final if row[0] >= 3]
 
 
 def test_async_snapshot_restore_matches_sync():

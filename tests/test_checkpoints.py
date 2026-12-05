@@ -68,12 +68,17 @@ def test_rollback_to_checkpoint_restores_state(tmp_path):
     rn.checkpoint("cp3")
     rn.run_until_idle(max_ticks=20)  # finish
     final_audit = [(f.tick, f.node, f.output) for f in rn.audit_log()]
-    # Rollback to cp3 and replay.
+    # Rollback to cp3 and replay. Persistent audit() dedupes replayed
+    # (tick, node) rows keep-first, so compare the raw appended tail instead.
     rn.rollback_to("cp3")
     assert rn.tick_count == 3
+    before = len(be.list_firings("s1"))
     rn.run_until_idle(max_ticks=20)
-    replayed = [(f.tick, f.node, f.output) for f in rn.audit_log()]
-    assert replayed == final_audit
+    tail = [
+        (d["tick"], d["node"], d["output"])
+        for d in be.list_firings("s1")[before:]
+    ]
+    assert tail == [row for row in final_audit if row[0] >= 3]
 
 
 def test_rollback_to_missing_label_raises(tmp_path):
