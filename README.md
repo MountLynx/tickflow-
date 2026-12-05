@@ -145,10 +145,13 @@ the system temp dir, auto-generates a `session_id`, and removes the database
 file when the Runner is garbage-collected — so persistence, audit, checkpoints
 and `A[k]` index reads work out of the box. Pass `NullBackend()` explicitly
 for a zero-I/O in-memory run, or a concrete backend for a persistent one.
-`NullBackend` also enables **fast mode**: per-tick snapshot persistence is
-skipped entirely (the audit serialisation it implies was O(n²) over long
-runs), at the cost of no cold history — `A[k]` reads outside the window and
-full `firings_of()` degrade to `Missing` / the 2-entry window.
+`NullBackend` also enables **fast mode**: every backend write is discarded —
+no per-tick snapshots, no firing history, no named checkpoints. Memory is
+window-bounded only with `keep_records=False`; with the default
+`keep_records=True`, the in-memory audit (`_records`) still grows with firing
+count. `A[k]` reads outside the window and full `firings_of()` degrade to
+`Missing` / the 2-entry window. Named checkpoints require a persistent
+backend (`JsonBackend` / `SqliteBackend`).
 
 ## Semantics
 
@@ -381,8 +384,9 @@ at the end of every tick: each `NodeState` (the process record, batch-flushed
 once per tick) and a lightweight snapshot at the new tick index. The persisted
 snapshot strips `records` (they live in the backend's firings table) but keeps
 `edges`/`state` — it stays self-contained — and adds a `fired` trace listing
-the nodes that fired that tick. Fast mode (`NullBackend`) skips per-tick
-snapshot persistence entirely.
+the nodes that fired that tick. Fast mode (`NullBackend`) discards every
+backend write entirely: no per-tick snapshots, no firings, no named
+checkpoints.
 
 ```python
 from tickflow import JsonBackend
@@ -407,9 +411,11 @@ rn2.restore(snap)
   `firings` / `checkpoints` tables. Better for high tick-throughput; writes
   are serialized behind an internal lock, so one instance is safe to share
   across threads. This is the default (temp file, auto-cleaned).
-- **`NullBackend`**: in-memory fast mode — no disk I/O, no per-tick
-  snapshots, no cold history (`A[k]` outside the window degrades to
-  `Missing`). Good for tests and hot loops.
+- **`NullBackend`**: stateless fast mode — no disk I/O, no per-tick
+  snapshots, no firings, no checkpoints, no cold history (`A[k]` outside
+  the window degrades to `Missing`). Good for hot loops and zero-I/O runs;
+  use `JsonBackend` / `SqliteBackend` when history or checkpoints are
+  required.
 
 ### Named checkpoints
 
@@ -420,6 +426,10 @@ rn.checkpoint("after_prep")        # save current state under a label
 rn.list_checkpoints()              # [(label, tick), ...]
 rn.rollback_to("after_prep")       # restore to that checkpoint
 ```
+
+Named checkpoints require a backend that stores snapshots: `JsonBackend` or
+`SqliteBackend`. `NullBackend` raises `RuntimeError` for `checkpoint()` /
+`rollback_to()`.
 
 ### Graph remap (hot-swap graph structure)
 

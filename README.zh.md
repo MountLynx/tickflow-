@@ -133,9 +133,12 @@ rn = Runner(graph, registry, keep_records=False)
 SQLite 后端，自动生成 `session_id`，并在 Runner 被垃圾回收时删除数据库
 文件——因此持久化、审计、检查点和 `A[k]` 索引读取开箱即用。显式传入
 `NullBackend()` 得到零 I/O 的内存运行，或传入具体后端得到持久化运行。
-`NullBackend` 同时启用**快进模式**：完全跳过每 tick 快照持久化（其隐含
-的审计序列化在长运行中是 O(n²) 的），代价是没有冷历史——窗口外的 `A[k]`
-读取和完整 `firings_of()` 退化为 `Missing` / 2 条目的窗口。
+`NullBackend` 同时启用**快进模式**：所有后端写入都被丢弃——不存每 tick
+快照、不存 firing 历史、不存命名检查点。只有 `keep_records=False` 时内存
+才受 2 条窗口约束；默认 `keep_records=True` 下内存审计（`_records`）仍随
+firing 数增长。窗口外的 `A[k]` 读取和完整 `firings_of()` 退化为
+`Missing` / 2 条目的窗口。命名检查点需要持久化后端（`JsonBackend` /
+`SqliteBackend`）。
 
 ## 语义
 
@@ -349,7 +352,8 @@ rn.on_tick_end(lambda tick, firings: db.save(tick, rn.snapshot()))
 持久化：每条 `NodeState`（过程记录，按 tick 批量刷写）以及新 tick 索引
 处的一份轻量快照。持久化快照会剥离 `records`（它们在后端的激发表中）但
 保留 `edges`/`state`——保持自包含——并附上 `fired` 轨迹，列出该 tick
-激发过的节点。快进模式（`NullBackend`）完全跳过每 tick 快照持久化。
+激发过的节点。快进模式（`NullBackend`）丢弃所有后端写入：无每 tick 快照、
+无 firings、无命名检查点。
 
 ```python
 from tickflow import JsonBackend
@@ -373,8 +377,10 @@ rn2.restore(snap)
 - **`SqliteBackend(db_path)`**：单个 SQLite 文件（WAL），含 `snapshots` /
   `firings` / `checkpoints` 表。更适合高 tick 吞吐；写入经由内部锁串行，
   因此一个实例可以安全地跨线程共享。这是默认后端（临时文件，自动清理）。
-- **`NullBackend`**：内存快进模式——零磁盘 I/O、无每 tick 快照、无冷
-  历史（窗口外的 `A[k]` 退化为 `Missing`）。适合测试和热点循环。
+- **`NullBackend`**：无状态快进模式——零磁盘 I/O、无每 tick 快照、无
+  firings、无检查点、无冷历史（窗口外的 `A[k]` 退化为 `Missing`）。适合
+  热点循环和零 I/O 运行；需要历史/检查点请用 `JsonBackend` /
+  `SqliteBackend`。
 
 ### 命名检查点
 
@@ -385,6 +391,9 @@ rn.checkpoint("after_prep")        # 以标签保存当前状态
 rn.list_checkpoints()              # [(label, tick), ...]
 rn.rollback_to("after_prep")       # 恢复到该检查点
 ```
+
+命名检查点需要能存快照的后端：`JsonBackend` 或 `SqliteBackend`。
+`NullBackend` 对 `checkpoint()` / `rollback_to()` 抛 `RuntimeError`。
 
 ### 图重映射（热替换图结构）
 
