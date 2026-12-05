@@ -6,7 +6,7 @@ import asyncio
 
 import pytest
 
-from tickflow import parse, Registry, Failure, JsonBackend, RunStatus
+from tickflow import parse, Registry, Failure, JsonBackend, RunStatus, SqliteBackend
 from tickflow.async_runner import AsyncRunner
 from tickflow.views import Missing
 
@@ -146,10 +146,9 @@ def test_async_persistence(tmp_path):
     assert len(be.list_firings("s1")) == len(rn.audit_log())
 
 
-def test_async_checkpoint_rollback():
+def test_async_checkpoint_rollback(tmp_path):
     r = _reg()
-    from tickflow.persistence import NullBackend
-    be = NullBackend()
+    be = SqliteBackend(tmp_path / "checkpoints.db")
     rn = AsyncRunner(_loop_graph(r), r, backend=be, session_id="s1")
     _run(rn.run_until_idle(max_ticks=20, pause_at={3}))
     rn.checkpoint("cp3")
