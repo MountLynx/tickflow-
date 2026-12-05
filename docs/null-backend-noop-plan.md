@@ -639,15 +639,25 @@ Run:
 ```bash
 python - <<'PY'
 from tickflow import NullBackend, Registry, Runner, parse
+from tickflow.views import Missing
 
 r = Registry()
 r.body("seed_zero", lambda v: 0)
+
+@r.body("passthru")
+def _p(v):
+    for _n, val in v.items():
+        if val is not Missing:
+            return val
+    return None
+
 @r.body("incr")
 def _incr(v):
     return v.A.value + 1
+
 r.guard("cont", lambda v: v.B.value < 3)
 g = parse(
-    "[seed]-->A\nseed.body: seed_zero\nA.body: incr\nA.join: OR\n"
+    "[seed]-->A\nseed.body: seed_zero\nA.body: passthru\nA.join: OR\n"
     "A-->B\nB.body: incr\nB--|cont|-->A",
     registry=r,
 )
@@ -778,3 +788,13 @@ git commit -m "chore: 升级 tickflow-py 0.4.0（fast mode 内存窗口化）；
 - **Placeholder scan:** 无 TBD/TODO；所有代码步骤给出完整替换内容。
 - **Type consistency:** `SqliteBackend(tmp_path / ...)`、`RuntimeError("... persistent backend ...")`、`NullBackend` 方法签名与 `Backend` Protocol 一致。
 - **已知基线失败:** `tests/test_bind_validation.py::test_w1_stacklevel_points_at_caller` 在改动前即失败，不属于本计划范围；全量测试预期为 `291 passed, 1 failed`。
+
+## 执行后记（2026-12-05）
+
+- 实施按计划完成，分支 `feat/null-backend-noop`，未推送。
+- Task 4 执行中发现并处理了两处计划外事项：
+  - `tests/test_storage_window.py::test_pending_queue_batches_per_tick_and_flushes` 直接断言 NullBackend 保留 flushed firings，已迁移到 `SqliteBackend(tmp_path)`，保留全部批处理断言。
+  - 代码质量审查要求：`RunState(persistent=True, backend=NullBackend())` 显式抛 `ValueError`（新增测试）；NullBackend 文档注明内存有界需 `keep_records=False`。
+- 因此最终收集 293 个测试：`292 passed, 1 failed`，唯一失败为改动前即存在的环境性失败（stale `__pycache__` 使 `test_bind_validation.py::test_w1_stacklevel_points_at_caller` 报告旧 `Graph` 路径）。
+- Task 6 Step 3 脚本已修正：A 节点改用 `passthru`，`incr` 只用于 B（原脚本在 A 上读 `v.A` 没有合法生产者）。
+- 验证结果：500 次 × 100KB fast mode 峰值 0.38MB（改动前约 50MB），耗时 0.027s。
