@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from tickflow import parse, Runner, Registry, JsonBackend
+from tickflow import parse, Runner, Registry, JsonBackend, SqliteBackend
 from tickflow.persistence import NullBackend
 from tickflow.views import Missing
 
@@ -47,9 +47,9 @@ def test_checkpoint_works_with_default_backend():
     assert rn.tick_count == 3
 
 
-def test_checkpoint_save_and_list():
+def test_checkpoint_save_and_list(tmp_path):
     r = _reg()
-    be = NullBackend()
+    be = SqliteBackend(tmp_path / "checkpoints.db")
     rn = Runner(_loop_graph(r), r, backend=be, session_id="s1")
     rn.run_until_idle(max_ticks=20, pause_at={3})
     rn.checkpoint("after_3")
@@ -60,9 +60,9 @@ def test_checkpoint_save_and_list():
     assert ("after_5", 5) in cps
 
 
-def test_rollback_to_checkpoint_restores_state():
+def test_rollback_to_checkpoint_restores_state(tmp_path):
     r = _reg()
-    be = NullBackend()
+    be = SqliteBackend(tmp_path / "checkpoints.db")
     rn = Runner(_loop_graph(r), r, backend=be, session_id="s1")
     rn.run_until_idle(max_ticks=20, pause_at={3})
     rn.checkpoint("cp3")
@@ -76,9 +76,9 @@ def test_rollback_to_checkpoint_restores_state():
     assert replayed == final_audit
 
 
-def test_rollback_to_missing_label_raises():
+def test_rollback_to_missing_label_raises(tmp_path):
     r = _reg()
-    be = NullBackend()
+    be = SqliteBackend(tmp_path / "checkpoints.db")
     rn = Runner(_loop_graph(r), r, backend=be, session_id="s1")
     rn.run_until_idle(max_ticks=5, pause_at={3})
     with pytest.raises(KeyError):
@@ -105,9 +105,9 @@ def test_json_backend_checkpoints(tmp_path):
     assert snap["tick"] == 3
 
 
-def test_checkpoint_overwrites_same_label():
+def test_checkpoint_overwrites_same_label(tmp_path):
     r = _reg()
-    be = NullBackend()
+    be = SqliteBackend(tmp_path / "checkpoints.db")
     rn = Runner(_loop_graph(r), r, backend=be, session_id="s1")
     rn.run_until_idle(max_ticks=20, pause_at={2})
     rn.checkpoint("cp")
@@ -197,11 +197,11 @@ def test_set_registry_missing_guard_raises():
         rn.set_registry(bad)
 
 
-def test_rollback_to_then_set_registry():
+def test_rollback_to_then_set_registry(tmp_path):
     """rollback_to rewinds state; set_registry swaps the body separately.
     The two-step flow replaces the old one-call ``registry=`` argument."""
     r = _reg()
-    be = NullBackend()
+    be = SqliteBackend(tmp_path / "checkpoints.db")
     rn = Runner(_loop_graph(r), r, backend=be, session_id="s1")
     rn.run_until_idle(max_ticks=20, pause_at={3})
     rn.checkpoint("cp3")
@@ -244,14 +244,14 @@ def test_async_set_registry():
     asyncio.run(_run())
 
 
-def test_async_rollback_to_then_set_registry():
+def test_async_rollback_to_then_set_registry(tmp_path):
     """AsyncRunner.rollback_to + set_registry two-step flow."""
     import asyncio
     from tickflow.async_runner import AsyncRunner
 
     async def _run():
         r = _reg()
-        be = NullBackend()
+        be = SqliteBackend(tmp_path / "checkpoints.db")
         rn = AsyncRunner(_loop_graph(r), r, backend=be, session_id="s1")
         await rn.run_until_idle(max_ticks=20, pause_at={3})
         rn.checkpoint("cp3")
