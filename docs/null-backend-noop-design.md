@@ -1,6 +1,6 @@
 # NullBackend 无状态化：fast mode 内存优化设计
 
-> 日期：2026-12-04 | 状态：已确认，待实现
+> 日期：2026-12-04 | 状态：已实现（2026-12-05）
 > 目标版本：tickflow-py 0.4.0（行为变更）
 > 下游触发：SpecModule 嵌入 fast mode（`persist=False`）长循环/大 output 内存全量驻留
 
@@ -52,6 +52,9 @@ SpecModule 推荐的嵌入配置 `persist=False + keep_records=False` 标称“�
 - 不调整 `_edges` 窗口大小、每 tick 快照策略、`keep_records` 语义。
 - 不优化 SQLite 写入性能（持久模式每 tick ~0.9ms 的代价不在本次范围）。
 - 本次不改 SpecModule 代码（下游只 bump 依赖 + 更新 benchmark/文档）。
+- `run_until_idle()` 的返回列表累积不在本次范围：该 API 会持有全部
+  firing（含 output）；窗口级内存需用 `tick()` 驱动或丢弃返回列表。
+  后续可加 `collect` 开关。
 
 ## 3. 设计决策
 

@@ -524,3 +524,17 @@ max_ticks 耗尽停在 RUNNING（truncated，可 resume）。
 嵌入侧：SpecModule `_finalize_phase` 的 FAILED 分支文案改为
 "starved: work pending but nothing fireable"，并附未点火节点清单
 （任务全集 − 已点火，模块层由 run_state 边历史推导，不新增引擎 API）。
+
+---
+
+## NullBackend 无状态化（0.4.0，2026-12-05）
+
+`NullBackend` 从“内存后端”改为真正无状态：不再保留 firings / snapshots /
+checkpoints，所有读取返回空；fast mode 的内存不再因 backend 保留 output 而
+增长。`Runner.checkpoint()` / `rollback_to()` 在 NullBackend 下抛
+`RuntimeError`（需要 `JsonBackend` / `SqliteBackend`）；
+`RunState(persistent=True, backend=NullBackend())` 抛 `ValueError`。
+
+注意：`run_until_idle()` 仍会把所有 firing（含 output）累积进返回列表；
+需要窗口级内存的长运行应使用 `tick()` 或丢弃返回列表。该项留作后续 API
+优化，不在 0.4.0 范围。

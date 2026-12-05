@@ -65,6 +65,10 @@ def test_null_backend_keeps_no_state():
     be.save_checkpoint("s1", "cp", {"tick": 1})
     assert be.load_snapshot("s1", 1) is None
     assert be.load_checkpoint("s1", "cp") is None
+    assert be.list_firings("s1") == []
+    assert be.list_snapshots("s1") == []
+    assert be.list_checkpoints("s1") == []
+    assert be.latest_tick("s1") is None
 
 
 def test_run_state_persistent_requires_stateful_backend():

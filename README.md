@@ -87,7 +87,8 @@ RunState
 ```
 
 - **`_edges`** — windowed fast-lookup index for `resolve()`: only the last two
-  firings per node stay in memory; older firings live in the backend. Memory
+  firings per node stay in memory; older firings live in a persistent
+  backend (NullBackend discards them). Memory
   usage is O(nodes × 2 × output size), independent of how many times a node fired.
 - **`_fire_counts`** — per-node firing counters; they map window entries back
   to their `A[k]` ordinals, so index reads stay correct with a windowed index.
@@ -146,12 +147,14 @@ file when the Runner is garbage-collected — so persistence, audit, checkpoints
 and `A[k]` index reads work out of the box. Pass `NullBackend()` explicitly
 for a zero-I/O in-memory run, or a concrete backend for a persistent one.
 `NullBackend` also enables **fast mode**: every backend write is discarded —
-no per-tick snapshots, no firing history, no named checkpoints. Memory is
-window-bounded only with `keep_records=False`; with the default
+no per-tick snapshots, no firing history, no named checkpoints. Runner state
+is window-bounded only with `keep_records=False`; with the default
 `keep_records=True`, the in-memory audit (`_records`) still grows with firing
-count. `A[k]` reads outside the window and full `firings_of()` degrade to
-`Missing` / the 2-entry window. Named checkpoints require a persistent
-backend (`JsonBackend` / `SqliteBackend`).
+count. Note that `run_until_idle()` returns every firing (including outputs)
+and therefore retains the whole run; drive long runs with `tick()` or discard
+the returned list. `A[k]` reads outside the window and full `firings_of()`
+degrade to `Missing` / the 2-entry window. Named checkpoints require a
+persistent backend (`JsonBackend` / `SqliteBackend`).
 
 ## Semantics
 

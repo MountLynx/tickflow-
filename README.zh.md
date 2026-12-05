@@ -81,7 +81,8 @@ RunState
 ```
 
 - **`_edges`** — 供 `resolve()` 使用的窗口化快速查询索引：每个节点只在
-  内存中保留最近两次激发；更早的激发存放在后端。内存占用为
+  内存中保留最近两次激发；更早的激发存放在持久化后端（NullBackend
+  直接丢弃）。内存占用为
   O(节点数 × 2 × 输出大小)，与节点激发过的总次数无关。
 - **`_fire_counts`** — 每节点激发计数器；把窗口条目映射回其 `A[k]` 序数，
   使索引读取在窗口化之后仍然正确。
@@ -134,9 +135,11 @@ SQLite 后端，自动生成 `session_id`，并在 Runner 被垃圾回收时删�
 文件——因此持久化、审计、检查点和 `A[k]` 索引读取开箱即用。显式传入
 `NullBackend()` 得到零 I/O 的内存运行，或传入具体后端得到持久化运行。
 `NullBackend` 同时启用**快进模式**：所有后端写入都被丢弃——不存每 tick
-快照、不存 firing 历史、不存命名检查点。只有 `keep_records=False` 时内存
-才受 2 条窗口约束；默认 `keep_records=True` 下内存审计（`_records`）仍随
-firing 数增长。窗口外的 `A[k]` 读取和完整 `firings_of()` 退化为
+快照、不存 firing 历史、不存命名检查点。只有 `keep_records=False` 时
+Runner 状态内存才受 2 条窗口约束；默认 `keep_records=True` 下内存审计
+（`_records`）仍随 firing 数增长。注意 `run_until_idle()` 会把所有 firing
+（含 output）放进返回列表，因而仍持有整轮运行；长运行请用 `tick()` 驱动或
+丢弃返回列表。窗口外的 `A[k]` 读取和完整 `firings_of()` 退化为
 `Missing` / 2 条目的窗口。命名检查点需要持久化后端（`JsonBackend` /
 `SqliteBackend`）。
 

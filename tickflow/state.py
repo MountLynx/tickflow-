@@ -129,9 +129,16 @@ class RunState:
         ``_edges`` and ``_state`` are still maintained — so input resolution
         and node mutable state work correctly regardless of this switch.
     backend, session_id, persistent
-        Cold-storage wiring: when a backend and session_id are attached every
-        firing is persisted there (``persistent`` only gates whether the
-        on-disk history is the source for audit/firings_of queries).
+        Cold-storage wiring: when a stateful backend and session_id are
+        attached every firing is persisted there (``persistent`` only gates
+        whether the on-disk history is the source for audit/firings_of
+        queries).
+
+    Raises
+    ------
+    ValueError
+        If ``persistent=True`` is combined with :class:`NullBackend`, which
+        keeps no history.
     """
 
     def __init__(

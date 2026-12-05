@@ -1,8 +1,8 @@
 """Pluggable persistence backends for snapshots, firing logs, and checkpoints.
 
 The :class:`Backend` protocol is the storage abstraction flow's :class:`Runner`
-talks to. A Runner constructed with ``backend=...`` and ``session_id=...``
-persists, at the end of every tick:
+talks to. A Runner constructed with a persistent backend (``JsonBackend`` /
+``SqliteBackend``) and ``session_id=...`` persists, at the end of every tick:
 
 - each :class:`~tickflow.state.NodeState` (the "process record" -- 全过程记录), and
 - a full :meth:`Runner.snapshot` at the new tick index (the "tick-level
@@ -124,7 +124,10 @@ class NullBackend:
     per-tick snapshots anyway; this backend also drops firings and named
     checkpoints, so with ``keep_records=False`` memory stays bounded by the
     RunState window. With the default ``keep_records=True`` the in-memory
-    audit (``RunState._records``) still grows with firing count. Use
+    audit (``RunState._records``) still grows with firing count.
+    ``run_until_idle()`` returns every firing (including outputs), so it still
+    retains the whole run; drive long runs with ``tick()`` or discard the
+    returned list. Use
     :class:`JsonBackend` or :class:`SqliteBackend` when history, audit
     persistence, or checkpoints are required.
     """
